@@ -25,7 +25,7 @@ struct ContentView: View {
 
             let scale = min(
                 (geometry.size.width - 60) / pageWidth,
-                (geometry.size.height - 60) / pageHeight
+                (geometry.size.height - 180) / pageHeight
             )
 
             let sheetWidth = pageWidth * scale
@@ -85,7 +85,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(24)
         }
-        .frame(minWidth: 550, minHeight: 650)
+        .frame(minWidth: 420, minHeight: 480)
     }
 
     private var header: some View {
@@ -99,8 +99,11 @@ struct ContentView: View {
         }
     }
 
+    
     private var footer: some View {
+
         HStack {
+
             Text("\(labels.filter(\.isOccupied).count) of 4 labels loaded")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -110,6 +113,15 @@ struct ContentView: View {
             Button("Clear sheet", systemImage: "trash") {
                 for index in labels.indices {
                     labels[index].clear()
+                }
+            }
+            .disabled(labels.allSatisfy { !$0.isOccupied })
+
+            Button("Export PDF", systemImage: "square.and.arrow.up") {
+                do {
+                    try PDFRenderer.export(labels: labels)
+                } catch {
+                    print("PDF export failed: \(error.localizedDescription)")
                 }
             }
             .disabled(labels.allSatisfy { !$0.isOccupied })
