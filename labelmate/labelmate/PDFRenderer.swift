@@ -175,5 +175,20 @@ enum PDFRenderer {
 
         context.draw(cgImage, in: drawRect)
     }
+    @MainActor
+    static func export(labels: [LabelItem]) throws {
+
+        let panel = NSSavePanel()
+        panel.title = "Export LabelMate PDF"
+        panel.nameFieldStringValue = "LabelMate.pdf"
+        panel.allowedContentTypes = [.pdf]
+
+        guard panel.runModal() == .OK,
+              let url = panel.url else {
+            return
+        }
+
+        try render(labels: labels, to: url)
+    }
 }
 

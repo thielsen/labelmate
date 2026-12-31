@@ -100,10 +100,9 @@ struct ContentView: View {
     }
 
     
+    
     private var footer: some View {
-
         HStack {
-
             Text("\(labels.filter(\.isOccupied).count) of 4 labels loaded")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -122,6 +121,15 @@ struct ContentView: View {
                     try PDFRenderer.export(labels: labels)
                 } catch {
                     print("PDF export failed: \(error.localizedDescription)")
+                }
+            }
+            .disabled(labels.allSatisfy { !$0.isOccupied })
+
+            Button("Print", systemImage: "printer") {
+                do {
+                    try PrintService.print(labels: labels)
+                } catch {
+                    print("Printing failed: \(error.localizedDescription)")
                 }
             }
             .disabled(labels.allSatisfy { !$0.isOccupied })
