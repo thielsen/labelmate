@@ -33,14 +33,7 @@ struct ContentView: View {
 
             VStack(spacing: 16) {
 
-                VStack(spacing: 4) {
-                    Text("LabelMate")
-                        .font(.title2.bold())
-
-                    Text("AVERY L7169 · A4 · 4 LABELS")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                header
 
                 Spacer(minLength: 0)
 
@@ -67,6 +60,9 @@ struct ContentView: View {
                             onImageLoaded: { image, fileName in
                                 labels[index].image = image
                                 labels[index].fileName = fileName
+                            },
+                            onClear: {
+                                labels[index].clear()
                             }
                         )
                         .frame(
@@ -83,14 +79,40 @@ struct ContentView: View {
 
                 Spacer(minLength: 0)
 
-                Text("Drag shipping labels onto a position to get started")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                footer
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(24)
         }
         .frame(minWidth: 550, minHeight: 650)
+    }
+
+    private var header: some View {
+        VStack(spacing: 4) {
+            Text("LabelMate")
+                .font(.title2.bold())
+
+            Text("AVERY L7169 · A4 · 4 LABELS")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Text("\(labels.filter(\.isOccupied).count) of 4 labels loaded")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Button("Clear sheet", systemImage: "trash") {
+                for index in labels.indices {
+                    labels[index].clear()
+                }
+            }
+            .disabled(labels.allSatisfy { !$0.isOccupied })
+        }
     }
 }
 
@@ -102,6 +124,7 @@ struct LabelSlotView: View {
     let height: CGFloat
 
     let onImageLoaded: (NSImage, String) -> Void
+    let onClear: () -> Void
 
     @State private var isTargeted = false
 
@@ -141,6 +164,11 @@ struct LabelSlotView: View {
                     lineWidth: isTargeted ? 2 : 0.7
                 )
         }
+        .overlay(alignment: .topTrailing) {
+            if label.isOccupied {
+                controls
+            }
+        }
         .contentShape(Rectangle())
         .onDrop(
             of: [UTType.fileURL],
@@ -158,7 +186,6 @@ struct LabelSlotView: View {
                 }
 
                 let url = fileURL as URL
-
                 let image = LabelFileLoader.load(from: url)
 
                 guard let image else {
@@ -173,6 +200,22 @@ struct LabelSlotView: View {
             return true
         }
     }
+
+
+    private var controls: some View {
+        Button(action: onClear) {
+            Image(systemName: "trash")
+                .foregroundStyle(.red)
+                .font(.system(size: 13, weight: .semibold))
+                .padding(7)
+                .background(.regularMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.borderless)
+        .help("Remove label")
+        .padding(5)
+    }
+
 }
 
 enum LabelFileLoader {
@@ -214,4 +257,3 @@ enum LabelFileLoader {
 #Preview {
     ContentView()
 }
-
