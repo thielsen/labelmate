@@ -31,17 +31,8 @@ enum PDFRenderer {
     }
 
     @MainActor
-    static func export(labels: [LabelItem]) throws {
+    static func render(labels: [LabelItem], to url: URL) throws {
 
-        let panel = NSSavePanel()
-        panel.title = "Export LabelMate PDF"
-        panel.nameFieldStringValue = "LabelMate.pdf"
-        panel.allowedContentTypes = [.pdf]
-
-        guard panel.runModal() == .OK,
-              let url = panel.url else {
-            return
-        }
 
         var mediaBox = CGRect(
             x: 0,
