@@ -57,9 +57,10 @@ struct ContentView: View {
                             scale: scale,
                             width: labelWidth,
                             height: labelHeight,
-                            onImageLoaded: { image, fileName in
+                            onImageLoaded: { image, fileName, pdfData in
                                 labels[index].image = image
                                 labels[index].fileName = fileName
+                                labels[index].pdfData = pdfData
                             },
                             onClear: {
                                 labels[index].clear()
@@ -122,8 +123,7 @@ struct LabelSlotView: View {
     let scale: CGFloat
     let width: CGFloat
     let height: CGFloat
-
-    let onImageLoaded: (NSImage, String) -> Void
+    let onImageLoaded: (NSImage, String, Data?) -> Void
     let onClear: () -> Void
 
     @State private var isTargeted = false
@@ -186,14 +186,16 @@ struct LabelSlotView: View {
                 }
 
                 let url = fileURL as URL
-                let image = LabelFileLoader.load(from: url)
-
-                guard let image else {
+                guard let loaded = LabelFileLoader.load(from: url) else {
                     return
                 }
 
                 DispatchQueue.main.async {
-                    onImageLoaded(image, url.lastPathComponent)
+                    onImageLoaded(
+                        loaded.image,
+                        loaded.fileName,
+                        loaded.pdfData
+                    )
                 }
             }
 
@@ -218,9 +220,16 @@ struct LabelSlotView: View {
 
 }
 
+
+struct LoadedLabel {
+    let image: NSImage
+    let fileName: String
+    let pdfData: Data?
+}
+
 enum LabelFileLoader {
 
-    static func load(from url: URL) -> NSImage? {
+    static func load(from url: URL) -> LoadedLabel? {
 
         let hasAccess = url.startAccessingSecurityScopedResource()
         defer {
@@ -234,25 +243,39 @@ enum LabelFileLoader {
         if ext == "pdf" {
 
             guard
-                let document = PDFDocument(url: url),
+                let data = try? Data(contentsOf: url),
+                let document = PDFDocument(data: data),
                 let page = document.page(at: 0)
             else {
                 return nil
             }
 
-            return page.thumbnail(
-                of: CGSize(width: 1200, height: 1680),
+            let image = page.thumbnail(
+                of: CGSize(width: 2400, height: 3360),
                 for: .mediaBox
+            )
+
+            return LoadedLabel(
+                image: image,
+                fileName: url.lastPathComponent,
+                pdfData: data
             )
         }
 
-        if ["png", "jpg", "jpeg"].contains(ext) {
-            return NSImage(contentsOf: url)
+        if ["png", "jpg", "jpeg"].contains(ext),
+           let image = NSImage(contentsOf: url) {
+
+            return LoadedLabel(
+                image: image,
+                fileName: url.lastPathComponent,
+                pdfData: nil
+            )
         }
 
         return nil
     }
 }
+
 
 #Preview {
     ContentView()
