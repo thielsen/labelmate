@@ -1,9 +1,11 @@
 
 import SwiftUI
+import AppKit
+import PDFKit
+import UniformTypeIdentifiers
 
 struct ContentView: View {
 
-    // Avery L7169 dimensions, in millimetres
     private let pageWidth: CGFloat = 210
     private let pageHeight: CGFloat = 297
 
@@ -13,6 +15,10 @@ struct ContentView: View {
     private let leftMargin: CGFloat = 4.63
     private let topMargin: CGFloat = 9.5
     private let horizontalPitch: CGFloat = 101.64
+
+    @State private var labels = (0..<4).map {
+        LabelItem(id: $0)
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -31,14 +37,13 @@ struct ContentView: View {
                     Text("LabelMate")
                         .font(.title2.bold())
 
-                    Text("AVERY L7169  ·  A4  ·  4 LABELS")
+                    Text("AVERY L7169 · A4 · 4 LABELS")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 Spacer(minLength: 0)
 
-                // A4 sheet preview
                 ZStack(alignment: .topLeading) {
 
                     Rectangle()
@@ -49,38 +54,29 @@ struct ContentView: View {
                             y: 3
                         )
 
-                    ForEach(0..<4, id: \.self) { index in
+                    ForEach(labels.indices, id: \.self) { index in
 
                         let column = index % 2
                         let row = index / 2
 
-                        RoundedRectangle(cornerRadius: 3 * scale)
-                            .fill(Color.gray.opacity(0.035))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 3 * scale)
-                                    .stroke(
-                                        Color.gray.opacity(0.55),
-                                        lineWidth: 0.7
-                                    )
+                        LabelSlotView(
+                            label: labels[index],
+                            scale: scale,
+                            width: labelWidth,
+                            height: labelHeight,
+                            onImageLoaded: { image, fileName in
+                                labels[index].image = image
+                                labels[index].fileName = fileName
                             }
-                            .overlay {
-                                Text("LABEL \(index + 1)")
-                                    .font(
-                                        .system(
-                                            size: max(8, 3.5 * scale),
-                                            weight: .medium
-                                        )
-                                    )
-                                    .foregroundStyle(.gray.opacity(0.6))
-                            }
-                            .frame(
-                                width: labelWidth * scale,
-                                height: labelHeight * scale
-                            )
-                            .offset(
-                                x: (leftMargin + CGFloat(column) * horizontalPitch) * scale,
-                                y: (topMargin + CGFloat(row) * labelHeight) * scale
-                            )
+                        )
+                        .frame(
+                            width: labelWidth * scale,
+                            height: labelHeight * scale
+                        )
+                        .offset(
+                            x: (leftMargin + CGFloat(column) * horizontalPitch) * scale,
+                            y: (topMargin + CGFloat(row) * labelHeight) * scale
+                        )
                     }
                 }
                 .frame(width: sheetWidth, height: sheetHeight)
@@ -98,6 +94,124 @@ struct ContentView: View {
     }
 }
 
+struct LabelSlotView: View {
+
+    let label: LabelItem
+    let scale: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+
+    let onImageLoaded: (NSImage, String) -> Void
+
+    @State private var isTargeted = false
+
+    var body: some View {
+
+        ZStack {
+
+            RoundedRectangle(cornerRadius: 3)
+                .fill(
+                    isTargeted
+                    ? Color.blue.opacity(0.12)
+                    : Color.gray.opacity(0.035)
+                )
+
+            if let image = label.image {
+
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(3 * scale)
+
+            } else {
+
+                VStack(spacing: 8) {
+                    Image(systemName: "plus.circle")
+                        .font(.system(size: 22 * scale))
+
+                    Text("DROP LABEL")
+                        .font(.system(size: 8 * scale, weight: .medium))
+                }
+                .foregroundStyle(.secondary)
+            }
+
+            RoundedRectangle(cornerRadius: 3)
+                .stroke(
+                    isTargeted ? Color.blue : Color.gray.opacity(0.55),
+                    lineWidth: isTargeted ? 2 : 0.7
+                )
+        }
+        .contentShape(Rectangle())
+        .onDrop(
+            of: [UTType.fileURL],
+            isTargeted: $isTargeted
+        ) { providers in
+
+            guard let provider = providers.first else {
+                return false
+            }
+
+            provider.loadObject(ofClass: NSURL.self) { object, error in
+
+                guard let fileURL = object as? NSURL else {
+                    return
+                }
+
+                let url = fileURL as URL
+
+                let image = LabelFileLoader.load(from: url)
+
+                guard let image else {
+                    return
+                }
+
+                DispatchQueue.main.async {
+                    onImageLoaded(image, url.lastPathComponent)
+                }
+            }
+
+            return true
+        }
+    }
+}
+
+enum LabelFileLoader {
+
+    static func load(from url: URL) -> NSImage? {
+
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if hasAccess {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let ext = url.pathExtension.lowercased()
+
+        if ext == "pdf" {
+
+            guard
+                let document = PDFDocument(url: url),
+                let page = document.page(at: 0)
+            else {
+                return nil
+            }
+
+            return page.thumbnail(
+                of: CGSize(width: 1200, height: 1680),
+                for: .mediaBox
+            )
+        }
+
+        if ["png", "jpg", "jpeg"].contains(ext) {
+            return NSImage(contentsOf: url)
+        }
+
+        return nil
+    }
+}
+
 #Preview {
     ContentView()
 }
+
